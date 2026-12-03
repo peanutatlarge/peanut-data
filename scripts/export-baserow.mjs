@@ -65,6 +65,13 @@ async function getTable(id) {
   return rows;
 }
 
+// 30.11: web links typed without « https:// » (e.g. www.beyeler.com) can't be opened by the iPhone
+function url(v) {
+  const t = txt(v).trim();
+  if (!t) return null;
+  return /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t.replace(/^\/+/, '')}`;
+}
+
 // Swiss federal geo service (geo.admin.ch): address → coordinates, free, no key
 async function geocode(address) {
   try {
@@ -95,7 +102,7 @@ for (const l of lieux) {
     lat: num(l['Latitude']),
     lng: num(l['Longitude']),
     hours: DAYS.map((d) => txt(l[d])),
-    website: txt(l['Site web']) || null,
+    website: url(l['Site web']),
     // NOT exported: Email, internal columns
   };
   if ((v.lat == null || v.lng == null) && v.address) {
@@ -125,8 +132,8 @@ const shows = expos
       textIt: txt(e['Texte IT']) || null,
       vernissageDate: date(e['Vernissage date']),
       vernissageTime: txt(e['Vernissage heure']) || null,
-      link: txt(e['Lien']) || null,
-      ticketLink: txt(e['Lien billets']) || null,
+      link: url(e['Lien']),
+      ticketLink: url(e['Lien billets']),
       featured: bool(e['Featured']),
       status: 'publié',
       permanent: bool(e['Permanent']),
@@ -141,6 +148,16 @@ const data = {
   venues,
   shows,
 };
+
+// 30.11 SAFETY: never publish an empty or half-empty file (e.g. if the « publié » option is renamed in Baserow).
+// The run fails (red in GitHub Actions) and the app keeps the previous data.
+const MIN_SHOWS = 20;
+if (shows.length < MIN_SHOWS) {
+  console.error(`STOP: only ${shows.length} published shows (minimum ${MIN_SHOWS}). Nothing written. Check the « Statut » column in Baserow.`);
+  process.exit(1);
+}
+const noVenue = shows.filter((s) => !s.venueId).map((s) => `${s.artists} – ${s.title}`);
+if (noVenue.length) console.log(`ATTENTION, expos sans lieu (invisibles dans l'app): ${noVenue.join(' · ')}`);
 
 await writeFile(OUT, JSON.stringify(data));
 console.log(`OK: ${shows.length} expos publiées (sur ${expos.length}), ${venues.length} lieux, ${villes.length} villes`);
