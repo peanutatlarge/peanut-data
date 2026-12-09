@@ -87,6 +87,29 @@ async function geocode(address) {
 
 const [villes, lieux, expos] = await Promise.all([getTable(TABLES.villes), getTable(TABLES.lieux), getTable(TABLES.expo)]);
 
+// 09.12 AUTO-ARCHIVE: a « publié » show whose end date has passed becomes « archivé » in Baserow.
+// The app already hides finished shows; this only keeps Baserow tidy. Shows without an end date are never touched.
+// If Baserow refuses (token without the right to edit), the export goes on as before.
+const ARCHIVED = 8793614; // id of the « archivé » option in the Statut column
+const todayCH = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zurich' }).format(new Date()); // YYYY-MM-DD, Swiss date
+const ended = expos.filter((e) => txt(e['Statut']) === 'publié' && !bool(e['Permanent']) && date(e['Date fin']) && date(e['Date fin']) < todayCH);
+if (ended.length) {
+  try {
+    for (let i = 0; i < ended.length; i += 100) {
+      const res = await fetch(`${API}/api/database/rows/table/${TABLES.expo}/batch/?user_field_names=true`, {
+        method: 'PATCH',
+        headers: { Authorization: `Token ${TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: ended.slice(i, i + 100).map((e) => ({ id: e.id, Statut: ARCHIVED })) }),
+      });
+      if (!res.ok) throw new Error(`Baserow ${res.status}`);
+    }
+    for (const e of ended) e['Statut'] = { value: 'archivé' };
+    console.log(`Archivées (date de fin passée): ${ended.map((e) => txt(e['Titre'])).join(' · ')}`);
+  } catch (err) {
+    console.log(`ATTENTION: archivage automatique impossible (${err.message}). L'export continue ; l'app masque déjà les expos finies.`);
+  }
+}
+
 const venueIdByName = new Map(lieux.map((l) => [txt(l['Nom']), `v${l.id}`]));
 
 const venues = [];
