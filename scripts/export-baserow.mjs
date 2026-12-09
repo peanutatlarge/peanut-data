@@ -50,6 +50,19 @@ function date(v) {
   return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 const images = (v) => (Array.isArray(v) ? v.map((f) => (f && typeof f === 'object' ? txt(f.url) : '')).filter(Boolean) : []);
+// 09.12: « Fermetures » column of the venues: one period per line (or separated by ;)
+// e.g. "24.12.2026–3.1.2027" or "25.12.2026" (one day). Past periods are dropped.
+function closures(v, todayISO) {
+  return txt(v)
+    .split(/[\n;]+/)
+    .map((line) => {
+      const parts = line.split(/\s*(?:–|—|-(?=\s*\d{1,2}[./])|\bau\b|\bbis\b|\bto\b)\s*/).map((x) => x.trim()).filter(Boolean);
+      const from = date(parts[0]);
+      const to = date(parts[1] ?? parts[0]);
+      return from && to ? { from, to: to < from ? from : to } : null;
+    })
+    .filter((c) => c && c.to >= todayISO);
+}
 const firstLinkId = (v) => (Array.isArray(v) && v[0] && typeof v[0] === 'object' ? v[0].id : null);
 
 async function getTable(id) {
@@ -126,6 +139,7 @@ for (const l of lieux) {
     lng: num(l['Longitude']),
     hours: DAYS.map((d) => txt(l[d])),
     website: url(l['Site web']),
+    closures: closures(l['Fermetures'], todayCH), // 09.12: special closures (holidays…)
     // NOT exported: Email, internal columns
   };
   if ((v.lat == null || v.lng == null) && v.address) {
