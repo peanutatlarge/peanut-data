@@ -179,9 +179,20 @@ const shows = expos
     };
   });
 
+// 27.12: « Rangée sous » column of the cities: the big city under which a town is listed in the app (Pully → Lausanne).
+// Empty → null. Column absent (deleted or renamed) → no « group » at all: the app then uses its own built-in list.
+const GROUP_COLUMN = 'Rangée sous';
+const hasGroupColumn = villes.some((v) => GROUP_COLUMN in v);
+if (!hasGroupColumn) console.log(`ATTENTION: colonne « ${GROUP_COLUMN} » introuvable dans la table villes. L'export continue ; l'app garde son regroupement d'origine.`);
+// a name that is not in the table (typing mistake) is ignored by the app: say it here
+const cityKey = (s) => s.normalize('NFD').replace(/[\u0300-\u036f\u00AD]/g, '').toLowerCase().trim();
+const cityKeys = new Set(villes.map((v) => cityKey(txt(v['Nom']))));
+const unknownGroups = villes.filter((v) => txt(v[GROUP_COLUMN]) && !cityKeys.has(cityKey(txt(v[GROUP_COLUMN]))));
+if (unknownGroups.length) console.log(`ATTENTION, « ${GROUP_COLUMN} » inconnue dans la table villes (ignorée): ${unknownGroups.map((v) => `${txt(v['Nom'])} → ${txt(v[GROUP_COLUMN])}`).join(' · ')}`);
+
 const data = {
   exportedAt: new Date().toISOString(),
-  cities: villes.map((v) => ({ name: txt(v['Nom']), region: txt(v['Région']) || null })),
+  cities: villes.map((v) => ({ name: txt(v['Nom']), region: txt(v['Région']) || null, ...(hasGroupColumn && { group: txt(v[GROUP_COLUMN]) || null }) })),
   venues,
   shows,
 };
