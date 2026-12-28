@@ -63,6 +63,33 @@ function closures(v, todayISO) {
     })
     .filter((c) => c && c.to >= todayISO);
 }
+// 28.12: « Jours gratuits » column of the venues: one or several codes separated by ;
+//   « 1er dimanche » · « dernier samedi » (of the month) — « jeudi » (every week)
+//   each one may have hours: « jeudi 17:00-20:00 » · « jeudi dès 17:00 »
+// → { day: 0 (Monday) … 6 (Sunday), nth: 1-4, -1 = last, null = every week, from, to: "17:00" or null }
+// A code that is not understood is left out, and written in the log of the export.
+const unknownFreeDays = [];
+function freeDays(v, venue) {
+  const time = (h, m) => (h == null ? null : Number(h) <= 24 && Number(m ?? 0) < 60 ? `${h.padStart(2, '0')}:${m || '00'}` : undefined);
+  return txt(v)
+    .split(/[\n;]+/)
+    .map((code) => code.trim())
+    .filter(Boolean)
+    .map((code) => {
+      const c = code.normalize('NFD').replace(/[\u0300-\u036f\u00AD]/g, '').toLowerCase().replace(/\s+/g, ' ');
+      const T = '(\\d{1,2})(?: ?[:h] ?(\\d{2})?)?';
+      const m = c.match(new RegExp(`^(?:(1er|[2-4]e|[2-4]eme|dernier) )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?:,? (?:(?:de )?${T} ?(?:-|–|—|a) ?${T}|des ${T}))?$`));
+      const from = m && time(m[3] ?? m[7], m[4] ?? m[8]);
+      const to = m && time(m[5], m[6]);
+      if (!m || from === undefined || to === undefined || (to && to <= from)) {
+        unknownFreeDays.push(`${venue} → « ${code} »`);
+        return null;
+      }
+      const day = DAYS.findIndex((d) => d.toLowerCase() === m[2]);
+      return { day, nth: !m[1] ? null : m[1] === 'dernier' ? -1 : Number(m[1][0]), from, to };
+    })
+    .filter(Boolean);
+}
 const firstLinkId = (v) => (Array.isArray(v) && v[0] && typeof v[0] === 'object' ? v[0].id : null);
 
 async function getTable(id) {
@@ -141,6 +168,7 @@ for (const l of lieux) {
     website: url(l['Site web']),
     ticketLink: url(l['Lien billets']), // 28.12: ticket shop of the venue, used when the show has no link of its own (column absent or empty → null)
     free: bool(l['Gratuit']), // 28.12: free admission to the venue (column absent → false)
+    freeDays: freeDays(l['Jours gratuits'], txt(l['Nom'])), // 28.12: free days (column absent or empty → none)
     closures: closures(l['Fermetures'], todayCH), // 09.12: special closures (holidays…)
     // NOT exported: Email, internal columns
   };
@@ -207,6 +235,7 @@ if (shows.length < MIN_SHOWS) {
   console.error(`STOP: only ${shows.length} published shows (minimum ${MIN_SHOWS}). Nothing written. Check the « Statut » column in Baserow.`);
   process.exit(1);
 }
+if (unknownFreeDays.length) console.log(`ATTENTION, « Jours gratuits » non reconnu (ignoré): ${unknownFreeDays.join(' · ')}`);
 const noVenue = shows.filter((s) => !s.venueId).map((s) => `${s.artists} – ${s.title}`);
 if (noVenue.length) console.log(`ATTENTION, expos sans lieu (invisibles dans l'app): ${noVenue.join(' · ')}`);
 
