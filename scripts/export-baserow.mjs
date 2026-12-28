@@ -139,6 +139,7 @@ for (const l of lieux) {
     lng: num(l['Longitude']),
     hours: DAYS.map((d) => txt(l[d])),
     website: url(l['Site web']),
+    ticketLink: url(l['Lien billets']), // 28.12: ticket shop of the venue, used when the show has no link of its own (column absent or empty → null)
     closures: closures(l['Fermetures'], todayCH), // 09.12: special closures (holidays…)
     // NOT exported: Email, internal columns
   };
