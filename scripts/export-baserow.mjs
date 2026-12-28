@@ -140,6 +140,7 @@ for (const l of lieux) {
     hours: DAYS.map((d) => txt(l[d])),
     website: url(l['Site web']),
     ticketLink: url(l['Lien billets']), // 28.12: ticket shop of the venue, used when the show has no link of its own (column absent or empty → null)
+    free: bool(l['Gratuit']), // 28.12: free admission to the venue (column absent → false)
     closures: closures(l['Fermetures'], todayCH), // 09.12: special closures (holidays…)
     // NOT exported: Email, internal columns
   };
@@ -172,6 +173,7 @@ const shows = expos
       vernissageTime: txt(e['Vernissage heure']) || null,
       link: url(e['Lien']),
       ticketLink: url(e['Lien billets']),
+      free: bool(e['Gratuit']), // 28.12: free admission to this show (column absent → false)
       featured: bool(e['Featured']),
       status: 'publié',
       permanent: bool(e['Permanent']),
