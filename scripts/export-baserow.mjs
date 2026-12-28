@@ -64,9 +64,9 @@ function closures(v, todayISO) {
     .filter((c) => c && c.to >= todayISO);
 }
 // 28.12: « Jours gratuits » column of the venues: one or several codes separated by ;
-//   « 1er dimanche » · « dernier samedi » (of the month) — « jeudi » (every week)
+//   « 1er dimanche » · « dernier samedi » · « 1er week-end » (of the month) — « jeudi » (every week)
 //   each one may have hours: « jeudi 17:00-20:00 » · « jeudi dès 17:00 »
-// → { day: 0 (Monday) … 6 (Sunday), nth: 1-4, -1 = last, null = every week, from, to: "17:00" or null }
+// → { day: 0 (Monday) … 6 (Sunday), 7 (weekend), nth: 1-4, -1 = last, null = every week, from, to: "17:00" or null }
 // A code that is not understood is left out, and written in the log of the export.
 const unknownFreeDays = [];
 function freeDays(v, venue) {
@@ -78,14 +78,14 @@ function freeDays(v, venue) {
     .map((code) => {
       const c = code.normalize('NFD').replace(/[\u0300-\u036f\u00AD]/g, '').toLowerCase().replace(/\s+/g, ' ');
       const T = '(\\d{1,2})(?: ?[:h] ?(\\d{2})?)?';
-      const m = c.match(new RegExp(`^(?:(1er|[2-4]e|[2-4]eme|dernier) )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?:,? (?:(?:de )?${T} ?(?:-|–|—|a) ?${T}|des ${T}))?$`));
+      const m = c.match(new RegExp(`^(?:(1er|[2-4]e|[2-4]eme|dernier) )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week[- ]?end)s?(?:,? (?:(?:de )?${T} ?(?:-|–|—|a) ?${T}|des ${T}))?$`));
       const from = m && time(m[3] ?? m[7], m[4] ?? m[8]);
       const to = m && time(m[5], m[6]);
       if (!m || from === undefined || to === undefined || (to && to <= from)) {
         unknownFreeDays.push(`${venue} → « ${code} »`);
         return null;
       }
-      const day = DAYS.findIndex((d) => d.toLowerCase() === m[2]);
+      const day = m[2].startsWith('week') ? 7 : DAYS.findIndex((d) => d.toLowerCase() === m[2]);
       return { day, nth: !m[1] ? null : m[1] === 'dernier' ? -1 : Number(m[1][0]), from, to };
     })
     .filter(Boolean);
