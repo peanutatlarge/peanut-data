@@ -50,6 +50,23 @@ function date(v) {
   return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 const images = (v) => (Array.isArray(v) ? v.map((f) => (f && typeof f === 'object' ? txt(f.url) : '')).filter(Boolean) : []);
+// 30.12: « Vidéo » column of the shows (type File): the first video file of the cell, hosted by Baserow like the photos.
+// Column absent or empty → null. A file that is not a video is left out, and written in the log of the export.
+const VIDEO_COLUMN = 'Vidéo';
+const VIDEO_MAX_MB = 20; // above: exported anyway, with a warning (long to download on the phone)
+const videoWarnings = [];
+function video(v, show) {
+  const files = Array.isArray(v) ? v.filter((f) => f && typeof f === 'object' && txt(f.url)) : [];
+  if (!files.length) return null;
+  const file = files.find((f) => /^https:/.test(f.url) && /^video\//.test(txt(f.mime_type)));
+  if (!file) {
+    videoWarnings.push(`${show} → « ${txt(files[0].visible_name) || 'fichier'} » n'est pas une vidéo (ignoré)`);
+    return null;
+  }
+  const mb = (num(file.size) ?? 0) / 1e6;
+  if (mb > VIDEO_MAX_MB) videoWarnings.push(`${show} → vidéo de ${Math.round(mb)} Mo, lourde (conseillé: moins de 10 Mo)`);
+  return txt(file.url);
+}
 // 09.12: « Fermetures » column of the venues: one period per line (or separated by ;)
 // e.g. "24.12.2026–3.1.2027" or "25.12.2026" (one day). Past periods are dropped.
 function closures(v, todayISO) {
@@ -192,6 +209,7 @@ const shows = expos
       start: date(e['Date début']),
       end: date(e['Date fin']),
       images: images(e['Images']),
+      video: video(e[VIDEO_COLUMN], txt(e['Titre'])), // 30.12: shown first in Picks while the show is on
       credits: txt(e['Crédits photo']) || null,
       text: txt(e['Texte']) || txt(e['Texte proposé']) || null,
       textFr: txt(e['Texte FR']) || null,
@@ -236,6 +254,12 @@ if (shows.length < MIN_SHOWS) {
   process.exit(1);
 }
 if (unknownFreeDays.length) console.log(`ATTENTION, « Jours gratuits » non reconnu (ignoré): ${unknownFreeDays.join(' · ')}`);
+// 30.12: the app shows one video at a time, and needs a photo (shown while the video loads, or if it can't be read)
+for (const s of shows) if (s.video && !s.images.length) videoWarnings.push(`${s.title} → vidéo sans photo: ajouter une photo, sinon l'app n'affiche pas la vidéo`);
+const withVideo = shows.filter((s) => s.video && s.images.length && !s.permanent && (!s.start || s.start <= todayCH) && (!s.end || s.end >= todayCH));
+if (withVideo.length > 1) videoWarnings.push(`${withVideo.length} expos en cours ont une vidéo, l'app n'en montre qu'une (celle qui finit en premier): ${withVideo.map((s) => s.title).join(' · ')}`);
+if (expos.length && !(VIDEO_COLUMN in expos[0])) console.log(`Info: pas de colonne « ${VIDEO_COLUMN} » dans la table expo, donc pas de vidéo dans l'app.`);
+if (videoWarnings.length) console.log(`ATTENTION, « ${VIDEO_COLUMN} »: ${videoWarnings.join(' · ')}`);
 const noVenue = shows.filter((s) => !s.venueId).map((s) => `${s.artists} – ${s.title}`);
 if (noVenue.length) console.log(`ATTENTION, expos sans lieu (invisibles dans l'app): ${noVenue.join(' · ')}`);
 
