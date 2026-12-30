@@ -53,6 +53,7 @@ const images = (v) => (Array.isArray(v) ? v.map((f) => (f && typeof f === 'objec
 // 30.12: « Vidéo » column of the shows (type File): the first video file of the cell, hosted by Baserow like the photos.
 // Column absent or empty → null. A file that is not a video is left out, and written in the log of the export.
 const VIDEO_COLUMN = 'Vidéo';
+const VIDEO_CREDIT_COLUMN = 'Crédit vidéo'; // text, optional: only when the video comes from someone else
 const VIDEO_MAX_MB = 20; // above: exported anyway, with a warning (long to download on the phone)
 const videoWarnings = [];
 function video(v, show) {
@@ -211,6 +212,7 @@ const shows = expos
       images: images(e['Images']),
       video: video(e[VIDEO_COLUMN], txt(e['Titre'])), // 30.12: shown in place of the first photo, everywhere in the app
       credits: txt(e['Crédits photo']) || null,
+      videoCredit: txt(e[VIDEO_CREDIT_COLUMN]) || null, // 30.12: optional; null → the app writes its usual name
       text: txt(e['Texte']) || txt(e['Texte proposé']) || null,
       textFr: txt(e['Texte FR']) || null,
       textDe: txt(e['Texte DE']) || null,
