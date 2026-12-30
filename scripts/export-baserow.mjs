@@ -256,7 +256,7 @@ if (shows.length < MIN_SHOWS) {
 if (unknownFreeDays.length) console.log(`ATTENTION, « Jours gratuits » non reconnu (ignoré): ${unknownFreeDays.join(' · ')}`);
 // 30.12: the app shows one video at a time, and needs a photo (shown while the video loads, or if it can't be read)
 for (const s of shows) if (s.video && !s.images.length) videoWarnings.push(`${s.title} → vidéo sans photo: ajouter une photo, sinon l'app n'affiche pas la vidéo`);
-const withVideo = shows.filter((s) => s.video && s.images.length && !s.permanent && (!s.start || s.start <= todayCH) && (!s.end || s.end >= todayCH));
+const withVideo = shows.filter((s) => s.video && s.images.length && (!s.start || s.start <= todayCH) && (s.permanent || !s.end || s.end >= todayCH));
 if (withVideo.length > 1) videoWarnings.push(`${withVideo.length} expos en cours ont une vidéo, l'app n'en montre qu'une (celle qui finit en premier): ${withVideo.map((s) => s.title).join(' · ')}`);
 if (expos.length && !(VIDEO_COLUMN in expos[0])) console.log(`Info: pas de colonne « ${VIDEO_COLUMN} » dans la table expo, donc pas de vidéo dans l'app.`);
 if (videoWarnings.length) console.log(`ATTENTION, « ${VIDEO_COLUMN} »: ${videoWarnings.join(' · ')}`);
