@@ -53,6 +53,7 @@ const images = (v) => (Array.isArray(v) ? v.map((f) => (f && typeof f === 'objec
 // 30.12: « Vidéo » column of the shows (type File): the first video file of the cell, hosted by Baserow like the photos.
 // Column absent or empty → null. A file that is not a video is left out, and written in the log of the export.
 const VIDEO_COLUMN = 'Vidéo';
+const VIDEO_CREDIT_COLUMN = 'Crédit vidéo'; // text, optional: only when the video comes from someone else
 const VIDEO_MAX_MB = 20; // above: exported anyway, with a warning (long to download on the phone)
 const videoWarnings = [];
 function video(v, show) {
@@ -209,8 +210,9 @@ const shows = expos
       start: date(e['Date début']),
       end: date(e['Date fin']),
       images: images(e['Images']),
-      video: video(e[VIDEO_COLUMN], txt(e['Titre'])), // 30.12: shown first in Picks while the show is on
+      video: video(e[VIDEO_COLUMN], txt(e['Titre'])), // 30.12: shown in place of the first photo, everywhere in the app
       credits: txt(e['Crédits photo']) || null,
+      videoCredit: txt(e[VIDEO_CREDIT_COLUMN]) || null, // 30.12: optional; null → the app writes its usual name
       text: txt(e['Texte']) || txt(e['Texte proposé']) || null,
       textFr: txt(e['Texte FR']) || null,
       textDe: txt(e['Texte DE']) || null,
@@ -254,10 +256,11 @@ if (shows.length < MIN_SHOWS) {
   process.exit(1);
 }
 if (unknownFreeDays.length) console.log(`ATTENTION, « Jours gratuits » non reconnu (ignoré): ${unknownFreeDays.join(' · ')}`);
-// 30.12: the app shows one video at a time, and needs a photo (shown while the video loads, or if it can't be read)
+// 30.12: each show plays its own video; it needs a photo too (shown while the video loads, or if it can't be read)
 for (const s of shows) if (s.video && !s.images.length) videoWarnings.push(`${s.title} → vidéo sans photo: ajouter une photo, sinon l'app n'affiche pas la vidéo`);
 const withVideo = shows.filter((s) => s.video && s.images.length && (!s.start || s.start <= todayCH) && (s.permanent || !s.end || s.end >= todayCH));
-if (withVideo.length > 1) videoWarnings.push(`${withVideo.length} expos en cours ont une vidéo, l'app n'en montre qu'une (celle qui finit en premier): ${withVideo.map((s) => s.title).join(' · ')}`);
+const byEnd = (a, b) => ((a.permanent ? null : a.end) ?? '9999').localeCompare((b.permanent ? null : b.end) ?? '9999');
+if (withVideo.length) console.log(`Info, « ${VIDEO_COLUMN} »: ${withVideo.length} expo(s) en cours avec vidéo (${withVideo.map((s) => s.title).join(' · ')}). En haut de Picks: ${[...withVideo].sort(byEnd)[0].title} (finit en premier)`);
 if (expos.length && !(VIDEO_COLUMN in expos[0])) console.log(`Info: pas de colonne « ${VIDEO_COLUMN} » dans la table expo, donc pas de vidéo dans l'app.`);
 if (videoWarnings.length) console.log(`ATTENTION, « ${VIDEO_COLUMN} »: ${videoWarnings.join(' · ')}`);
 const noVenue = shows.filter((s) => !s.venueId).map((s) => `${s.artists} – ${s.title}`);
